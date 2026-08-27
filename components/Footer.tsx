@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import FooterModal from './FooterModal';
 
 export default function Footer() {
@@ -15,9 +16,13 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8 items-start">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <span className="w-10 h-10 rounded-2xl bg-safari-leaf flex items-center justify-center text-sm font-bold text-white shadow-soft group-hover:bg-safari-moss transition-colors">
-                BS
-              </span>
+              <Image
+                src="/logo.png"
+                alt="Blue Springs Tours"
+                width={44}
+                height={44}
+                className="w-10 h-10 object-contain group-hover:scale-105 transition-transform"
+              />
               <span className="text-lg font-semibold tracking-tight">
                 Blue Springs <span className="font-normal text-safari-sand">Tours</span>
               </span>

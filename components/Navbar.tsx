@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useState, useEffect } from 'react';
 
 export default function Navbar() {
@@ -32,9 +33,14 @@ export default function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-6 h-[4.5rem] flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <span className="w-9 h-9 rounded-2xl bg-safari-forest flex items-center justify-center text-safari-ivory text-xs font-bold shadow-soft group-hover:bg-safari-moss transition-colors">
-            BS
-          </span>
+          <Image
+            src="/logo.png"
+            alt="Blue Springs Tours"
+            width={40}
+            height={40}
+            priority
+            className="w-9 h-9 object-contain group-hover:scale-105 transition-transform"
+          />
           <span className="text-[17px] font-semibold tracking-tight text-safari-forest">
             Blue Springs <span className="text-safari-leaf font-normal">Tours</span>
           </span>
