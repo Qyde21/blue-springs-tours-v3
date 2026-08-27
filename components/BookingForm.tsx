@@ -18,6 +18,7 @@ export default function BookingForm() {
   const [step, setStep] = useState<'form' | 'payment' | 'success'>('form');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [bookingId, setBookingId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -181,36 +182,100 @@ export default function BookingForm() {
     setStep('payment');
   };
 
-  const handleCompletePayment = (e: React.FormEvent) => {
+  const handleCompletePayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    const tickets = Number(formData.tickets) || 1;
+    const totalUsd = selectedTour ? selectedTour.priceNum * tickets : 0;
+    const kesRate = Number(process.env.NEXT_PUBLIC_USD_TO_KES) || 130;
+    const amountKes = Math.max(1, Math.round(totalUsd * kesRate));
+
     if (formData.paymentMethod === 'mpesa') {
       const phone = formData.mpesaPhone.replace(/\s+/g, '');
       if (!phone || phone.length < 9) {
         setErrorMsg('Enter a valid M-Pesa phone number (e.g. 0712345678).');
         return;
       }
-      setLoading(true);
-      setErrorMsg(null);
-      // Simulated STK Push — demo: numbers ending in 0 fail
-      setTimeout(() => {
-        setLoading(false);
-        if (phone.endsWith('0')) {
-          setErrorMsg(
-            'STK Push request timed out or was cancelled. Please check your phone and try again.'
-          );
-        } else {
-          setStep('success');
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      // Card → Stripe Checkout (redirects when live keys exist)
+      if (formData.paymentMethod === 'card') {
+        const stripeRes = await fetch('/api/payments/stripe/create-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amountCents: Math.round(totalUsd * 100),
+            currency: 'usd',
+            tourTitle: selectedTour?.title || 'Expedition',
+            customerEmail: formData.email,
+            metadata: {
+              tourId: String(formData.tourId),
+              date: formData.date,
+              tickets: String(tickets),
+              name: formData.name,
+            },
+          }),
+        });
+        const stripeJson = await stripeRes.json().catch(() => ({}));
+        if (!stripeRes.ok || !stripeJson.ok) {
+          setErrorMsg(stripeJson.error || 'Could not start card payment.');
+          return;
         }
-      }, 2800);
-    } else if (formData.paymentMethod === 'card') {
-      setLoading(true);
-      setErrorMsg(null);
-      setTimeout(() => {
-        setLoading(false);
-        setStep('success');
-      }, 1500);
-    } else {
+        if (stripeJson.url) {
+          window.location.href = stripeJson.url;
+          return;
+        }
+        // demo mode falls through to booking save
+      }
+
+      // M-Pesa STK Push
+      if (formData.paymentMethod === 'mpesa') {
+        const stkRes = await fetch('/api/payments/mpesa/stk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone: formData.mpesaPhone,
+            amount: amountKes,
+            accountReference: `BST${formData.tourId}`,
+            description: (selectedTour?.title || 'Tour').slice(0, 13),
+          }),
+        });
+        const stkJson = await stkRes.json().catch(() => ({}));
+        if (!stkRes.ok || !stkJson.ok) {
+          setErrorMsg(stkJson.error || 'STK Push failed. Try again.');
+          return;
+        }
+      }
+
+      const res = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          tourId: formData.tourId,
+          date: formData.date,
+          tickets,
+          paymentMethod: formData.paymentMethod,
+          mpesaPhone: formData.mpesaPhone || undefined,
+          tourTitle: selectedTour?.title,
+          total: totalUsd || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error || 'Payment could not be completed. Try again.');
+        return;
+      }
+      setBookingId(json.booking?.id || null);
       setStep('success');
+    } catch {
+      setErrorMsg('Network error. Check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -589,6 +654,9 @@ export default function BookingForm() {
             </p>
             {totalEstimate && (
               <p className="text-sm text-safari-forest font-medium">Total paid: {totalEstimate}</p>
+            )}
+            {bookingId && (
+              <p className="text-xs text-safari-clay font-mono">Ref: {bookingId}</p>
             )}
             <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
               <button
