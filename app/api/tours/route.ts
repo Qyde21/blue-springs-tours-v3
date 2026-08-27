@@ -72,6 +72,19 @@ async function seedIfEmpty(): Promise<Tour[]> {
   return defaultTours;
 }
 
+/** Shared source of truth for current tour data — used by GET here and by
+ *  the chat route, so both surfaces answer from the same live data instead
+ *  of two independently-maintained copies. */
+export async function getToursForContext(): Promise<Tour[]> {
+  try {
+    if (!isSupabaseConfigured()) return defaultTours;
+    return await seedIfEmpty();
+  } catch (e) {
+    console.error('[api/tours] getToursForContext error', e);
+    return defaultTours;
+  }
+}
+
 export async function GET() {
   try {
     if (!isSupabaseConfigured()) {

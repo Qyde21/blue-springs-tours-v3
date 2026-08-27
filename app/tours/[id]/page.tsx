@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import ChatWidget from '@/components/ChatWidget';
 import TourCard from '@/components/TourCard';
 import { type Tour, formatDisplayDate } from '@/lib/tours';
 import { fetchTours } from '@/lib/tourStore';
@@ -67,6 +68,7 @@ export default function TourDetailPage() {
     <div className="min-h-screen flex flex-col bg-safari-ivory text-safari-forest">
       <Navbar />
       <WhatsAppButton />
+      <ChatWidget />
 
       {/* Gallery */}
       <section className="max-w-7xl mx-auto px-5 sm:px-6 pt-6 sm:pt-8 pb-6 w-full">

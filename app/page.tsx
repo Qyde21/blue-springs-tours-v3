@@ -4,6 +4,7 @@ import Navbar from '@/components/Navbar';
 import BookingForm from '@/components/BookingForm';
 import Footer from '@/components/Footer';
 import WhatsAppButton from '@/components/WhatsAppButton';
+import ChatWidget from '@/components/ChatWidget';
 import TrustBar from '@/components/TrustBar';
 import TourCard from '@/components/TourCard';
 import { type Tour } from '@/lib/tours';
@@ -42,6 +43,7 @@ export default function Home() {
     <div className="min-h-screen flex flex-col bg-safari-ivory text-safari-forest">
       <Navbar />
       <WhatsAppButton />
+      <ChatWidget />
 
       {/* Hero */}
       <section className="relative min-h-[88vh] sm:min-h-[92vh] flex items-end sm:items-center overflow-hidden">
