@@ -201,31 +201,27 @@ export default function BookingForm() {
     setErrorMsg(null);
 
     try {
-      // Card → Stripe Checkout (redirects when live keys exist)
+      // Card → Pesapal hosted checkout (supports Visa/Mastercard + M-Pesa/mobile money,
+      // and works for Kenya-registered merchants, unlike Stripe)
       if (formData.paymentMethod === 'card') {
-        const stripeRes = await fetch('/api/payments/stripe/create-checkout', {
+        const pesapalRes = await fetch('/api/payments/pesapal/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            amountCents: Math.round(totalUsd * 100),
-            currency: 'usd',
-            tourTitle: selectedTour?.title || 'Expedition',
-            customerEmail: formData.email,
-            metadata: {
-              tourId: String(formData.tourId),
-              date: formData.date,
-              tickets: String(tickets),
-              name: formData.name,
-            },
+            amount: amountKes,
+            description: (selectedTour?.title || 'Tour booking').slice(0, 100),
+            email: formData.email,
+            name: formData.name,
+            merchantReference: `BST-${formData.tourId}-${Date.now()}`,
           }),
         });
-        const stripeJson = await stripeRes.json().catch(() => ({}));
-        if (!stripeRes.ok || !stripeJson.ok) {
-          setErrorMsg(stripeJson.error || 'Could not start card payment.');
+        const pesapalJson = await pesapalRes.json().catch(() => ({}));
+        if (!pesapalRes.ok || !pesapalJson.ok) {
+          setErrorMsg(pesapalJson.error || 'Could not start card payment.');
           return;
         }
-        if (stripeJson.url) {
-          window.location.href = stripeJson.url;
+        if (pesapalJson.redirectUrl && !pesapalJson.demo) {
+          window.location.href = pesapalJson.redirectUrl;
           return;
         }
         // demo mode falls through to booking save
@@ -512,7 +508,7 @@ export default function BookingForm() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
                   { value: 'mpesa', label: 'M-Pesa', sub: 'Lipa Na M-Pesa' },
-                  { value: 'card', label: 'Card', sub: 'Visa / Mastercard' },
+                  { value: 'card', label: 'Card', sub: 'Visa / Mastercard via Pesapal' },
                   { value: 'crypto', label: 'Crypto', sub: 'USDT / Web3' },
                 ].map((m) => (
                   <label

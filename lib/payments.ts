@@ -70,3 +70,65 @@ export function mpesaPassword(timestamp: string): string {
   const { shortcode, passkey } = mpesaEnv();
   return Buffer.from(`${shortcode}${passkey}${timestamp}`).toString('base64');
 }
+
+/** Pesapal (API 3.0) config and helpers */
+
+export function isPesapalConfigured(): boolean {
+  return Boolean(process.env.PESAPAL_CONSUMER_KEY && process.env.PESAPAL_CONSUMER_SECRET);
+}
+
+export function pesapalEnv() {
+  const isSandbox = (process.env.PESAPAL_ENV || 'sandbox') !== 'production';
+  return {
+    isSandbox,
+    consumerKey: process.env.PESAPAL_CONSUMER_KEY || '',
+    consumerSecret: process.env.PESAPAL_CONSUMER_SECRET || '',
+    ipnUrl: process.env.PESAPAL_IPN_URL || '',
+    // Cached IPN id can be set once registered, to avoid re-registering on every request.
+    ipnId: process.env.PESAPAL_IPN_ID || '',
+    baseUrl: isSandbox
+      ? 'https://cybqa.pesapal.com/pesapalv3/api'
+      : 'https://pay.pesapal.com/v3/api',
+  };
+}
+
+/** Get a Pesapal bearer token (valid ~5 minutes). Not cached across invocations
+ *  since serverless functions are short-lived; a fresh token is requested per request. */
+export async function getPesapalToken(): Promise<string> {
+  const { baseUrl, consumerKey, consumerSecret } = pesapalEnv();
+  const res = await fetch(`${baseUrl}/Auth/RequestToken`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ consumer_key: consumerKey, consumer_secret: consumerSecret }),
+    cache: 'no-store',
+  });
+  const json = (await res.json()) as { token?: string; error?: unknown; message?: string };
+  if (!res.ok || !json.token) {
+    throw new Error(`Pesapal auth failed: ${res.status} ${json.message || JSON.stringify(json.error)}`);
+  }
+  return json.token;
+}
+
+/** Registers the IPN URL with Pesapal and returns the ipn_id (notification_id).
+ *  If PESAPAL_IPN_ID is already set in env, that is used instead to avoid re-registering. */
+export async function getOrRegisterPesapalIpnId(token: string): Promise<string> {
+  const { baseUrl, ipnUrl, ipnId } = pesapalEnv();
+  if (ipnId) return ipnId;
+  if (!ipnUrl) throw new Error('PESAPAL_IPN_URL is not configured');
+
+  const res = await fetch(`${baseUrl}/URLSetup/RegisterIPN`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ url: ipnUrl, ipn_notification_type: 'GET' }),
+    cache: 'no-store',
+  });
+  const json = (await res.json()) as { ipn_id?: string; message?: string; error?: unknown };
+  if (!res.ok || !json.ipn_id) {
+    throw new Error(`Pesapal IPN registration failed: ${res.status} ${json.message || JSON.stringify(json.error)}`);
+  }
+  return json.ipn_id;
+}
